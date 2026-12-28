@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import Order from "../Schema/Order.js";
 import Menu from "../Schema/Menu.js";
@@ -20,7 +21,7 @@ export const createOrder = async (req, res) => {
             });
         }
 
-        const validPaymentMethods = ["Cash On Delivery", "Online"];
+        const validPaymentMethods = ["Cash On Delivery", "Online", "JazzCash", "EasyPaisa"];
 
         if (paymentMethod && !validPaymentMethods.includes(paymentMethod)) {
             return res.status(400).json({
@@ -29,6 +30,10 @@ export const createOrder = async (req, res) => {
             });
         }
 
+        const demoWallet = ["JazzCash", "EasyPaisa"].includes(paymentMethod);
+        if (demoWallet && process.env.ENABLE_DEMO_PAYMENTS !== "true") {
+            return res.status(503).json({ success: false, message: "Demo payments are disabled" });
+        }
         let calculatedTotal = 0;
         const verifiedOrderItems = [];
 
@@ -76,14 +81,16 @@ export const createOrder = async (req, res) => {
         const order = await Order.create({
             user: req.user._id,
             orderItems: verifiedOrderItems,
-            totalAmount: calculatedTotal,
+            totalAmount: calculatedTotal + 150,
             deliveryAddress: deliveryAddress.trim(),
             paymentMethod: paymentMethod || "Online",
+            paymentMode: demoWallet ? "demo" : "none",
+            demoPaymentReference: demoWallet ? `DEMO-${randomUUID()}` : null,
         });
 
         return res.status(201).json({
             success: true,
-            message: "Order placed successfully",
+            message: demoWallet ? "Demo payment recorded; no money transferred" : "Order placed successfully",
             order,
         });
     } catch (error) {
