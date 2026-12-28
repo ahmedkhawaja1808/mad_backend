@@ -45,22 +45,32 @@ export const getAllMenuItems = async (req, res) => {
         const { category, search } = req.query;
         let query = {};
 
-        if (category) {
+        if ((category !== undefined && typeof category !== "string") || (search !== undefined && typeof search !== "string")) {
+            return res.status(400).json({ success: false, message: "Invalid menu filters" });
+        }
+        if (category && category !== "All") query.category = category;
+        if (search) {
+            const escaped = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, "\\        if (category) {
             query.category = category;
         }
 
         if (search) {
             query.name = { $regex: search, $options: "i" };
+        }");
+            query.name = { $regex: escaped, $options: "i" };
+        }
+        if (Menu.db.readyState !== 1) {
+            return res.status(503).json({ success: false, message: "Menu database temporarily unavailable. Please retry." });
         }
 
-        const menuItems = await Menu.find(query);
+        const menuItems = await Menu.find(query).lean().maxTimeMS(10000);
         return res.status(200).json({
             success: true,
             count: menuItems.length,
             menuItems,
         });
     } catch (error) {
-        console.log(error);
+        console.error("Menu query failed:", error.name, error.message);
         return res.status(500).json({
             success: false,
             message: "Something went wrong while fetching menu items",
