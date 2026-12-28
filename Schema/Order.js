@@ -35,9 +35,11 @@ const orderSchema = new mongoose.Schema({
     },
     paymentMethod: {
         type: String,
-        enum: ["Cash On Delivery", "Online"],
+        enum: ["Cash On Delivery", "Online", "JazzCash", "EasyPaisa"],
         default: "Online"
     },
+    demoPaymentReference: { type: String, default: null },
+    paymentMode: { type: String, enum: ["none", "demo"], default: "none" },
     paymentStatus: {
         type: String,
         enum: ["Pending", "Paid", "Failed"],
