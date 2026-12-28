@@ -50,13 +50,7 @@ export const getAllMenuItems = async (req, res) => {
         }
         if (category && category !== "All") query.category = category;
         if (search) {
-            const escaped = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, "\\        if (category) {
-            query.category = category;
-        }
-
-        if (search) {
-            query.name = { $regex: search, $options: "i" };
-        }");
+            const escaped = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, (char) => "\\" + char);
             query.name = { $regex: escaped, $options: "i" };
         }
         if (Menu.db.readyState !== 1) {
