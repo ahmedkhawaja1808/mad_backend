@@ -145,7 +145,7 @@ export const getAllOrders = async (req, res) => {
 
 export const updateOrderStatus = async (req, res) => {
     try {
-        const { orderStatus } = req.body;
+        const { orderStatus, confirmCashReceived } = req.body;
 
         const validStatuses = [
             "Pending",
@@ -162,25 +162,32 @@ export const updateOrderStatus = async (req, res) => {
             });
         }
 
-        if (!validStatuses.includes(orderStatus)) {
+        if (confirmCashReceived !== true && !validStatuses.includes(orderStatus)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid or missing order status",
             });
         }
 
-        const order = await Order.findByIdAndUpdate(
-            req.params.id,
-            { orderStatus },
-            { new: true, runValidators: true }
-        );
-
-        if (!order) {
-            return res.status(404).json({
-                success: false,
-                message: "Order not found",
-            });
+        const existing = await Order.findById(req.params.id);
+        if (!existing) return res.status(404).json({ success: false, message: "Order not found" });
+        const changes = {};
+        if (confirmCashReceived === true) {
+            if (existing.paymentMethod !== "Cash On Delivery" || existing.orderStatus === "Cancelled") {
+                return res.status(400).json({ success: false, message: "Cash confirmation is only available for non-cancelled cash orders" });
+            }
+            changes.paymentStatus = "Paid";
+        } else {
+            if (orderStatus === "Completed" && existing.paymentStatus !== "Paid" && !(existing.paymentMode === "demo" && existing.demoPaymentReference)) {
+                return res.status(409).json({ success: false, message: "Confirm payment before completing the order" });
+            }
+            changes.orderStatus = orderStatus;
         }
+        const order = await Order.findOneAndUpdate(
+            { _id: existing._id, orderStatus: existing.orderStatus, paymentStatus: existing.paymentStatus },
+            { $set: changes }, { new: true, runValidators: true }
+        );
+        if (!order) return res.status(409).json({ success: false, message: "Order changed; refresh and retry" });
 
         return res.status(200).json({
             success: true,
